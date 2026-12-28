@@ -91,7 +91,8 @@
     function pkPtr(off) { return "0x" + (PK.base + off).toString(16); }
     function CT(type) { if (!_N[type]) { var t = S(type); _N[type] = t ? M(t, "UTF8String") : 0; } return _N[type]; }
     function valAt(off, type) { pkCommit(); if (!PK.ready) return 0; var ct = CT(type); if (!isPtr(ct)) return 0; return M(C("NSValue"), "valueWithBytes:objCType:", pkPtr(off), ct); }
-    var T_PT = "{CGPoint=dd}", T_SZ = "{CGSize=dd}";
+    var T_RECT = "{CGRect={CGPoint=dd}{CGSize=dd}}", T_PT = "{CGPoint=dd}", T_SZ = "{CGSize=dd}";
+    function nvRect(o) { return valAt(o[0], T_RECT); }
     function nvPoint(o) { return valAt(o[0], T_PT); }
     function nvSize(o) { return valAt(o[0], T_SZ); }
     function setK(o, k, v) { if (!isPtr(o) || !isPtr(v)) return 0; return M(o, "setValue:forKey:", v, L(k)); }
@@ -132,8 +133,8 @@
     var opacity = Math.max(0, Math.min(100, cfg_opacity)) / 100;
 
     // ---- geometry pack (ALL pkD/pkF before first valAt: first NSValue freezes the buffer) ----
-    // emitter origin (0,0) coincides with holder layer's top-left even with zero holder bounds;
-    // CALayer doesn't clip sublayers (clipsToBounds default NO), so holder frame isn't needed.
+    // holder frame must span the screen: CAEmitterLayer emits from its own bounds center/size
+    var rHolder = [pkD(0), pkD(0), pkD(430), pkD(932)];
     var pEmit = [pkD(215), pkD(-12)];
     var sEmit = [pkD(520), pkD(8)];
     var sprPx = (P.spr === "streak") ? 28 : (P.spr === "ring") ? 18 : 16;
@@ -142,6 +143,7 @@
 
     var holder = M(C("UIView"), "new");
     if (!isPtr(holder)) { say("no holder"); return; }
+    setK(holder, "frame", nvRect(rHolder));
     M(holder, "setUserInteractionEnabled:", 0);
     M(holder, "setTag:", TAG);
     M(holder, "setAlpha:", DB(opacity));
