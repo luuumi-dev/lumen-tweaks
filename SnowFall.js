@@ -33,7 +33,7 @@
     var SPR_RING = "iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAABN0lEQVR4nK2UMWrDQBBFn6S4iwPGBhGBcekmpHLjC6TSGXKBnCcXSJ/OVS7gJlVIo9IYFAwOBludiBQG/oZFOMjGGlgkzcz/O7N/VkFd13RhVy3xHhDp/QcozyXqAyNgCFzLVwDfwBY4tBGFQAxMgTs9Y8U2QAZ86mnflQMGjTO6BWbAA5ACFlwpNrF8YAG8Ae/A17GK+qrASJ6AF2AJ5IonwFwx1F7h2vSJRmonFckr8AHsFB94pKnaWzkiOxOnzlAV1arESNbAXmst31I5U2F6PlEkdWLtkquSyqu4ki9XTixM5BNdbKE3bIUknehgB42NQvkS5WyEMexfYqlhyySxqXMPjIEbrbF8c+VkwpRN1bYatoUncXJE/kfgWbmG6XYggwZRZ1cE2dmX9j8iZyf/RtqITrZf9QpsUuwKIMMAAAAASUVORK5CYII=";
     var TAG = 1337;
 
-    // ---- lean remote toolkit (each M() ~ 10-100 ms; cache classes, strings, typed-value buffers) ----
+    // ---- lean remote toolkit (every r_class/r_nsstr/r_msg2_main is an RPC) ----
     function isPtr(v) { if (v === null || v === undefined) return false; if (typeof v === "number") return v !== 0; if (typeof v === "string") return v !== "" && v !== "0" && v !== "0x0"; return true; }
     function cls(n) { try { return r_class(String(n)); } catch (e) { return 0; } }
     function M(o, s, a1, a2, a3, a4) { if (!isPtr(o)) return 0; try { return r_msg2_main(o, s, a1 || 0, a2 || 0, a3 || 0, a4 || 0); } catch (e) { return 0; } }
@@ -45,9 +45,7 @@
     function S(x) { try { return r_nsstr(String(x)); } catch (e) { return 0; } }
     function L(x) { if (!_L[x]) _L[x] = S(x); return _L[x]; }
     var B64C = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    function b64hex(hex) {
-        var bytes = [];
-        for (var i = 0; i < hex.length; i += 2) bytes.push(parseInt(hex.substr(i, 2), 16));
+    function b64bytes(bytes) {
         var out = "";
         for (var j = 0; j < bytes.length; j += 3) {
             var a = bytes[j], b = j + 1 < bytes.length ? bytes[j + 1] : 0, c = j + 2 < bytes.length ? bytes[j + 2] : 0;
@@ -56,7 +54,16 @@
         }
         return out;
     }
-    function cat(n) { return B64C.charAt(n & 63); }
+    function b64hex(hex) {
+        var bytes = [];
+        for (var i = 0; i < hex.length; i += 2) bytes.push(parseInt(hex.substr(i, 2), 16));
+        return b64bytes(bytes);
+    }
+    function b64str(s) {
+        var bytes = [];
+        for (var i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i));
+        return b64bytes(bytes);
+    }
     function f64le(v) {
         var b = new ArrayBuffer(8), d = new DataView(b);
         d.setFloat64(0, Number(v), true);
@@ -64,44 +71,30 @@
         for (var i = 0; i < 8; i++) h += ("0" + d.getUint8(i).toString(16)).slice(-2);
         return h;
     }
-    function f32le(v) {
-        var b = new ArrayBuffer(4), d = new DataView(b);
-        d.setFloat32(0, Number(v), true);
-        var h = "";
-        for (var i = 0; i < 4; i++) h += ("0" + d.getUint8(i).toString(16)).slice(-2);
-        return h;
-    }
     // raw numeric args for r_msg2_main: double -> bits as hex uint64, float -> bits as hex uint32
     function DB(v) { var b = new ArrayBuffer(8), d = new DataView(b); d.setFloat64(0, Number(v), true); var h = ""; for (var i = 7; i >= 0; i--) h += ("0" + d.getUint8(i).toString(16)).slice(-2); return "0x" + h; }
     function FB(v) { var b = new ArrayBuffer(4), d = new DataView(b); d.setFloat32(0, Number(v), true); var h = ""; for (var i = 3; i >= 0; i--) h += ("0" + d.getUint8(i).toString(16)).slice(-2); return "0x" + h; }
-    // typed-value pack: one NSData holds every struct; each NSValue is 1 remote call
+    function nsData(b64) {
+        var d = M(C("NSData"), "dataWithBase64EncodedString:options:", S(b64), 0);
+        if (!isPtr(d)) d = M(M(C("NSData"), "alloc"), "initWithBase64EncodedString:options:", S(b64), 0);
+        return d;
+    }
+    // one NSData holds every struct; each NSValue is 1 remote call
     var PK = { hex: "", data: 0, base: 0, ready: false };
     function pkOff(hexBytes) { var off = PK.hex.length / 2; PK.hex += hexBytes; return off; }
     function pkD(v) { return pkOff(f64le(v)); }
-    function pkF(v) { return pkOff(f32le(v)); }
     function pkCommit() {
         if (PK.ready) return;
-        PK.data = M(M(C("NSData"), "alloc"), "initWithBase64EncodedString:options:", S(b64hex(PK.hex)), 0);
+        PK.data = nsData(b64hex(PK.hex));
         if (isPtr(PK.data)) { PK.base = parseInt(M(PK.data, "bytes"), 16); PK.ready = true; }
     }
     function pkPtr(off) { return "0x" + (PK.base + off).toString(16); }
     function CT(type) { if (!_N[type]) { var t = S(type); _N[type] = t ? M(t, "UTF8String") : 0; } return _N[type]; }
     function valAt(off, type) { pkCommit(); if (!PK.ready) return 0; var ct = CT(type); if (!isPtr(ct)) return 0; return M(C("NSValue"), "valueWithBytes:objCType:", pkPtr(off), ct); }
-    var T_RECT = "{CGRect={CGPoint=dd}{CGSize=dd}}", T_PT = "{CGPoint=dd}", T_SZ = "{CGSize=dd}";
-    function pkPoint(x, y) { return [pkD(x), pkD(y)]; }
-    function pkSize(w, h) { return [pkD(w), pkD(h)]; }
-    function pkRect(x, y, w, h) { return [pkD(x), pkD(y), pkD(w), pkD(h)]; }
-    function nvRect(o) { return valAt(o[0], T_RECT); }
+    var T_PT = "{CGPoint=dd}", T_SZ = "{CGSize=dd}";
     function nvPoint(o) { return valAt(o[0], T_PT); }
     function nvSize(o) { return valAt(o[0], T_SZ); }
     function setK(o, k, v) { if (!isPtr(o) || !isPtr(v)) return 0; return M(o, "setValue:forKey:", v, L(k)); }
-    function mkView(x, y, w, h) {
-        var v = M(M(C("UIView"), "alloc"), "init");
-        if (!isPtr(v)) return 0;
-        var r = pkRect(x, y, w, h);
-        setK(v, "frame", nvRect(r));
-        return v;
-    }
 
     say("start");
     var t0 = Date.now();
@@ -138,55 +131,83 @@
     var wind = Math.max(-2, Math.min(2, cfg_wind + P.wind * 0.4));
     var opacity = Math.max(0, Math.min(100, cfg_opacity)) / 100;
 
-    // ---- geometry pack (ALL pkD/pkF before first pkCommit: first NSValue freezes the buffer) ----
-    var rHolder = pkRect(0, 0, 430, 932);
-    var pEmit = pkPoint(215, -12);
-    var sEmit = pkSize(520, 8);
+    // ---- geometry pack (ALL pkD/pkF before first valAt: first NSValue freezes the buffer) ----
+    // emitter origin (0,0) coincides with holder layer's top-left even with zero holder bounds;
+    // CALayer doesn't clip sublayers (clipsToBounds default NO), so holder frame isn't needed.
+    var pEmit = [pkD(215), pkD(-12)];
+    var sEmit = [pkD(520), pkD(8)];
     var sprPx = (P.spr === "streak") ? 28 : (P.spr === "ring") ? 18 : 16;
     var sc = 3 * sizePt / sprPx;
     var cR = parseInt(P.color.substr(1, 2), 16) / 255, cG = parseInt(P.color.substr(3, 2), 16) / 255, cB = parseInt(P.color.substr(5, 2), 16) / 255;
 
     var holder = M(C("UIView"), "new");
     if (!isPtr(holder)) { say("no holder"); return; }
-    setK(holder, "frame", nvRect(rHolder));
     M(holder, "setUserInteractionEnabled:", 0);
     M(holder, "setTag:", TAG);
     M(holder, "setAlpha:", DB(opacity));
 
     var sprB64 = (P.spr === "petal") ? SPR_PETAL : (P.spr === "streak") ? SPR_STREAK : (P.spr === "ring") ? SPR_RING : SPR_DOT;
-    var data = M(M(C("NSData"), "alloc"), "initWithBase64EncodedString:options:", S(sprB64), 0);
+    var data = nsData(sprB64);
     var img = isPtr(data) ? M(C("UIImage"), "imageWithData:", data) : 0;
     var cg = isPtr(img) ? M(img, "CGImage") : 0;
-    var ucol = M(C("UIColor"), "colorWithRed:green:blue:alpha:", DB(cR), DB(cG), DB(cB), DB(1));
-    var cgCol = isPtr(ucol) ? M(ucol, "CGColor") : 0;
-    say("spr=" + isPtr(cg) + " col=" + isPtr(cgCol));
+    var cgCol = 0;
+    if (P.color !== "#FFFFFF") {
+        var ucol = M(C("UIColor"), "colorWithRed:green:blue:alpha:", DB(cR), DB(cG), DB(cB), DB(1));
+        cgCol = isPtr(ucol) ? M(ucol, "CGColor") : 0;
+    }
+    say("spr=" + isPtr(cg) + " col=" + (isPtr(cgCol) || P.color === "#FFFFFF"));
+
+    // All numeric CAEmitterCell properties in one KVC dictionary: 3 calls instead of ~14 setters.
+    var cellCfg = {
+        birthRate: count / P.life,
+        lifetime: P.life,
+        lifetimeRange: P.life * 0.25,
+        velocity: P.vel * speed,
+        velocityRange: P.vel * speed * 0.35,
+        emissionLongitude: 1.5708,
+        emissionRange: P.range,
+        yAcceleration: P.yAcc * speed,
+        xAcceleration: wind * 40,
+        scale: sc,
+        scaleRange: sc * 0.45,
+        contentsScale: 3
+    };
+    if (P.spin > 0) { cellCfg.spin = P.spin * speed; cellCfg.spinRange = P.spinR * speed; }
+    if (P.alphaSpeed !== 0) cellCfg.alphaSpeed = P.alphaSpeed;
+    var json = "{", first = true;
+    for (var k in cellCfg) {
+        if (cellCfg.hasOwnProperty(k)) {
+            json += (first ? "" : ",") + '"' + k + '":' + cellCfg[k];
+            first = false;
+        }
+    }
+    json += "}";
+    var cfgData = nsData(b64str(json));
+    var cfgObj = isPtr(cfgData) ? M(C("NSJSONSerialization"), "JSONObjectWithData:options:error:", cfgData, 0, 0) : 0;
 
     var em = M(C("CAEmitterLayer"), "layer");
     if (isPtr(em) && isPtr(cg)) {
-        M(em, "setEmitterPosition:", nvPoint(pEmit));
-        M(em, "setEmitterSize:", nvSize(sEmit));
-        M(em, "setEmitterShape:", L("rectangle"));
+        setK(em, "emitterPosition", nvPoint(pEmit));
+        setK(em, "emitterSize", nvSize(sEmit));
         M(em, "setEmitterMode:", L("surface"));
         var cell = M(C("CAEmitterCell"), "emitterCell");
         M(cell, "setContents:", cg);
         if (isPtr(cgCol)) M(cell, "setColor:", cgCol);
-        M(cell, "setBirthRate:", FB(count / P.life));
-        M(cell, "setLifetime:", FB(P.life));
-        M(cell, "setLifetimeRange:", FB(P.life * 0.25));
-        M(cell, "setVelocity:", DB(P.vel * speed));
-        M(cell, "setVelocityRange:", DB(P.vel * speed * 0.35));
-        M(cell, "setEmissionLongitude:", DB(1.5708));
-        M(cell, "setEmissionRange:", DB(P.range));
-        M(cell, "setYAcceleration:", DB(P.yAcc * speed));
-        M(cell, "setXAcceleration:", DB(wind * 40));
-        M(cell, "setScale:", DB(sc));
-        M(cell, "setScaleRange:", DB(sc * 0.45));
-        M(cell, "setContentsScale:", DB(3));
-        if (P.spin > 0) {
-            M(cell, "setSpin:", DB(P.spin * speed));
-            M(cell, "setSpinRange:", DB(P.spinR * speed));
+        if (isPtr(cfgObj)) {
+            M(cell, "setValuesForKeysWithDictionary:", cfgObj);
+        } else {
+            M(cell, "setBirthRate:", FB(count / P.life));
+            M(cell, "setLifetime:", FB(P.life));
+            M(cell, "setVelocity:", DB(P.vel * speed));
+            M(cell, "setEmissionLongitude:", FB(1.5708));
+            M(cell, "setEmissionRange:", FB(P.range));
+            M(cell, "setYAcceleration:", DB(P.yAcc * speed));
+            M(cell, "setXAcceleration:", DB(wind * 40));
+            M(cell, "setScale:", DB(sc));
+            M(cell, "setContentsScale:", DB(3));
+            if (P.spin > 0) M(cell, "setSpin:", FB(P.spin * speed));
+            if (P.alphaSpeed !== 0) M(cell, "setAlphaSpeed:", FB(P.alphaSpeed));
         }
-        if (P.alphaSpeed !== 0) M(cell, "setAlphaSpeed:", FB(P.alphaSpeed));
         var ca = M(C("NSArray"), "arrayWithObject:", cell);
         M(em, "setEmitterCells:", ca);
         M(M(holder, "layer"), "addSublayer:", em);
