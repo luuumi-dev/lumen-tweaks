@@ -298,6 +298,7 @@
     var fromX = 16 + pw / 2, toX = W - 16 - pw / 2;
     var ex = [28, W - 28 - 13];
     G.full = pkRectAt(0, 0, W, H);
+    G.screen = pkRectAt(152.3333, 11.3333, W, H);
     G.glow = pkRectAt(-expand, -expand, W + expand * 2, H + expand * 2);
     G.shadowOffset = pkSizeAt(0, 0);
     G.gradFrame = pkRectAt(inset, inset, W - thick, H - thick);
@@ -318,7 +319,7 @@
 
     var ov = M(M(C("UIView"), "alloc"), "init");
     if (!isPtr(ov)) { say("no overlay"); return; }
-    setK(ov, "frame", nvRect(G.full));
+    setK(ov, "frame", nvRect(G.screen));
     M(ov, "setTag:", TAG);
     M(ov, "setUserInteractionEnabled:", 0);
     var ovl = M(ov, "layer");
@@ -359,6 +360,27 @@
         }
     }
 
+    // overlay в корневое view окна SystemAperture: виден в покое поверх капсулы
+    M(rv, "addSubview:", ov);
+    say("overlay inserted tag=" + TAG);
+
+    var ovHidden = -1;
+    function syncIdle() {
+        if (!isPtr(wrapper)) return;
+        var hidden = parseInt(M(wrapper, "isHidden"));
+        var wantHidden = (hidden === 1) ? 0 : 1;
+        if (ovHidden !== wantHidden) {
+            ovHidden = wantHidden;
+            M(ov, "setHidden:", wantHidden);
+            say("idle=" + (wantHidden === 0 ? 1 : 0));
+        }
+    }
+    syncIdle();
+    if (isPtr(wrapper)) {
+        setInterval(function () { try { syncIdle(); } catch (e) {} }, 150);
+    }
+
+    function buildRest() {
     // ---------- 2. IslandGlow (позади кожи: вставляем atIndex 0 после) ----------
     if (cfg.glow) {
         var glowL = mkLayer(G.glow);
@@ -566,9 +588,9 @@
         }
     }
 
-    M(wrapper, "insertSubview:atIndex:", ov, 0);
-    say("overlay inserted tag=" + TAG);
     M(ov, "release");
     if (isPtr(PK.data)) M(PK.data, "release");
     say("done");
+    }
+    setTimeout(function () { try { buildRest(); } catch (e) { say("rest ERR " + e); } }, 0);
 })();
