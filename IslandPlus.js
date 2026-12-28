@@ -240,14 +240,14 @@
         var tnext = at(tsub, pathIdx[fi]);
         if (!isPtr(tnext)) { tnode = 0; break; }
         if (fi === pathIdx.length - 1) {
-            if (isPtr(keyCls) && M(tnext, "isKindOfClass:", keyCls)) wrapper = tnode;
+            if (isPtr(keyCls) && M(tnext, "isKindOfClass:", keyCls)) wrapper = tnext;
         } else tnode = tnext;
     }
     if (!isPtr(wrapper)) {
         var q = [rv], qp = [0], qi = 0;
         while (qi < q.length && qi < 45) {
             var node = q[qi];
-            if (isPtr(keyCls) && M(node, "isKindOfClass:", keyCls)) { wrapper = qp[qi]; break; }
+            if (isPtr(keyCls) && M(node, "isKindOfClass:", keyCls)) { wrapper = node; break; }
             if (qi < 14) {
                 var sub = M(node, "subviews"), sc2 = cnt(sub);
                 for (var k = 0; k < sc2; k++) { var sv = at(sub, k); if (isPtr(sv)) { q.push(sv); qp.push(node); } }
@@ -298,6 +298,7 @@
     var fromX = 16 + pw / 2, toX = W - 16 - pw / 2;
     var ex = [28, W - 28 - 13];
     G.full = pkRectAt(0, 0, W, H);
+    G.screen = pkRectAt(152.3333, 11.3333, W, H);
     G.glow = pkRectAt(-expand, -expand, W + expand * 2, H + expand * 2);
     G.shadowOffset = pkSizeAt(0, 0);
     G.gradFrame = pkRectAt(inset, inset, W - thick, H - thick);
@@ -318,7 +319,7 @@
 
     var ov = M(M(C("UIView"), "alloc"), "init");
     if (!isPtr(ov)) { say("no overlay"); return; }
-    setK(ov, "frame", nvRect(G.full));
+    setK(ov, "frame", nvRect(G.screen));
     M(ov, "setTag:", TAG);
     M(ov, "setUserInteractionEnabled:", 0);
     var ovl = M(ov, "layer");
@@ -359,15 +360,24 @@
         }
     }
 
-    // overlay в капсулу под системные слои: в покое виден, в активном состоянии перекрыт родными вью
-    var cap = M(wrapper, "superview");
-    if (isPtr(cap)) {
-        M(cap, "insertSubview:atIndex:", ov, 0);
-        say("overlay inserted tag=" + TAG + " in capsule");
-    } else {
-        M(rv, "addSubview:", ov);
-        say("overlay inserted tag=" + TAG + " in rv");
+    M(rv, "addSubview:", ov);
+    say("overlay inserted tag=" + TAG + " in rv");
+
+    // покой = родная keyline-вью скрыта; активное состояние (музыка/таймер/звонок) — видна
+    var ovHidden = -1;
+    function syncIdle() {
+        if (!isPtr(wrapper)) return;
+        var hidden = parseInt(M(wrapper, "isHidden"));
+        if (!isFinite(hidden)) return;
+        var wantHidden = (hidden === 1) ? 0 : 1;
+        if (ovHidden !== wantHidden) {
+            ovHidden = wantHidden;
+            M(ov, "setHidden:", wantHidden);
+            say("idle=" + (wantHidden === 0 ? 1 : 0));
+        }
     }
+    syncIdle();
+    setInterval(function () { try { syncIdle(); } catch (e) {} }, 400);
 
     function buildRest() {
     // ---------- 2. IslandGlow (позади кожи: вставляем atIndex 0 после) ----------
