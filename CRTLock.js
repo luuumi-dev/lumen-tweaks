@@ -157,12 +157,10 @@
     M(ov, "setTag:", TAG);
     M(ov, "setBackgroundColor:", 0);
     M(ov, "setClipsToBounds:", 1);
-    var ovLayer = M(ov, "layer");
 
     // 1. вспышка (0–40 мс)
     var flash = mkView(0, 0, W, H);
     M(flash, "setBackgroundColor:", hexColor(P.flash, 0.22));
-    M(flash, "setAlpha:", DB(0));
     var fl = M(flash, "layer");
     var fa = keyAnim("opacity", [0, 1, 0, 0], [0, 0.06, 0.114, 1], dur);
     M(fl, "addAnimation:forKey:", fa, S("crtFlash"));
@@ -172,9 +170,8 @@
     var shutter = mkView(0, 0, W, H);
     M(shutter, "setBackgroundColor:", hexColor(P.shutter, 1));
     var shl = M(shutter, "layer");
-    M(shl, "setAnchorPoint:", nv("{CGPoint=dd}", [0.5, 0.5]));
-    M(shl, "setPosition:", nv("{CGPoint=dd}", [W / 2, H / 2]));
-    M(shutter, "setFrame:", rectV(0, 0, W, H));
+    setK(shl, "anchorPoint", nv("{CGPoint=dd}", [0.5, 0.5]));
+    setK(shl, "position", nv("{CGPoint=dd}", [W / 2, H / 2]));
     var sa = keyAnim("transform.scale.y", [1, 1, linePt / H, linePt / H], [0, 0.114, 0.457, 1], dur);
     M(shl, "addAnimation:forKey:", sa, S("crtShutter"));
     M(ov, "addSubview:", shutter);
@@ -183,7 +180,6 @@
     var line = mkView(0, 0, W, linePt * 3);
     var lineColor = hexColor(P.line, 1);
     M(line, "setBackgroundColor:", lineColor);
-    M(line, "setAlpha:", DB(0));
     setK(line, "center", nv("{CGPoint=dd}", [W / 2, H / 2]));
     var ll = M(line, "layer");
     M(ll, "setCornerRadius:", DB(linePt * 1.5));
@@ -191,7 +187,7 @@
         M(ll, "setShadowColor:", M(lineColor, "CGColor"));
         M(ll, "setShadowOpacity:", FB(glow));
         M(ll, "setShadowRadius:", DB(12 * glow + 2));
-        M(ll, "setShadowOffset:", nv("{CGSize=dd}", [0, 0]));
+        setK(ll, "shadowOffset", nv("{CGSize=dd}", [0, 0]));
     }
     M(ll, "setMasksToBounds:", 0);
     var la = keyAnim("transform.scale.x", [1, 1, 0.02, 0.02], [0, 0.629, 0.829, 1], dur);
@@ -205,14 +201,14 @@
         var offs = [-3, 3], cols = ["#FF0040", "#00C8FF"];
         for (var k = 0; k < 2; k++) {
             var cl = mkView(0, 0, W, linePt);
-            M(cl, "setBackgroundColor:", hexColor(cols[k], 1));
-            M(cl, "setAlpha:", DB(0));
+            var clc = hexColor(cols[k], 1);
+            M(cl, "setBackgroundColor:", clc);
             setK(cl, "center", nv("{CGPoint=dd}", [W / 2 + offs[k], H / 2]));
             var cll = M(cl, "layer");
-            M(cll, "setShadowColor:", M(hexColor(cols[k], 1), "CGColor"));
+            M(cll, "setShadowColor:", M(clc, "CGColor"));
             M(cll, "setShadowOpacity:", FB(0.8));
             M(cll, "setShadowRadius:", DB(8));
-            M(cll, "setShadowOffset:", nv("{CGSize=dd}", [0, 0]));
+            setK(cll, "shadowOffset", nv("{CGSize=dd}", [0, 0]));
             var ca1 = keyAnim("transform.scale.x", [1, 1, 0.02, 0.02], [0, 0.629, 0.829, 1], dur);
             M(cll, "addAnimation:forKey:", ca1, S("crtChScale"));
             var ca2 = keyAnim("opacity", [0, 0, 0.75, 0.75, 0], [0, 0.30, 0.457, 0.829, 1], dur);
@@ -228,8 +224,8 @@
     // самоликвидация после анимации: main runloop SpringBoard, JS не участвует
     var sel = 0;
     try { sel = r_sel("removeFromSuperview"); } catch (e) {}
-    if (isPtr(sel)) M(ov, "performSelector:withObject:afterDelay:", sel, 0, DB(dur + 0.35));
-    say("done remove scheduled in " + (dur + 0.35).toFixed(2) + "s");
+    if (isPtr(sel)) M(ov, "performSelector:withObject:afterDelay:", sel, 0, DB(dur + 0.5));
+    say("done remove scheduled in " + (dur + 0.5).toFixed(2) + "s");
     M(flash, "release");
     M(shutter, "release");
     M(line, "release");
