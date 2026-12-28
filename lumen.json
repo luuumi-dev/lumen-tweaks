@@ -28,6 +28,15 @@
       "symbol": "tv",
       "author": "ltn",
       "scriptURL": "https://raw.githubusercontent.com/luuumi-dev/lumen-tweaks/main/CRTLock.js"
+    },
+    {
+      "id": "lumen.batterybar",
+      "name": "BatteryBar",
+      "description": "Battery level on the original Home Indicator: Native Color, Progress and Adaptive modes.",
+      "version": "0.1.0",
+      "symbol": "battery.75",
+      "author": "ltn",
+      "scriptURL": "https://raw.githubusercontent.com/luuumi-dev/lumen-tweaks/main/BatteryBar.js"
     }
   ]
 }
