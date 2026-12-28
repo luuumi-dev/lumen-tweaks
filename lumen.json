@@ -5,8 +5,8 @@
     {
       "id": "lumen.snowfall",
       "name": "SnowFall",
-      "description": "Native snow and weather particles on the home screen, between wallpaper and icons. Presets: snow, blizzard, sakura, leaves, rain, fireflies, ash, stardust.",
-      "version": "0.1.0",
+      "description": "Native snow and weather particles across the whole home screen plus a snowdrift cap on the dock. Presets: snow, blizzard, sakura, leaves, rain, fireflies, ash, stardust.",
+      "version": "0.2.0",
       "symbol": "snowflake",
       "author": "ltn",
       "scriptURL": "https://raw.githubusercontent.com/luuumi-dev/lumen-tweaks/main/SnowFall.js"
@@ -32,8 +32,8 @@
     {
       "id": "lumen.islandplus",
       "name": "IslandPlus",
-      "description": "Dynamic Island dressing: IslandSkin (idle capsule) plus independent Glow, Charge, RGB, Wave, Pet, Weather and Eyes modules.",
-      "version": "0.1.0",
+      "description": "Dynamic Island dressing: IslandSkin (idle capsule at native geometry) plus independent Glow, Charge, RGB, Wave, Pet, Weather and Eyes modules.",
+      "version": "0.2.0",
       "symbol": "capsule.portrait.fill",
       "author": "ltn",
       "scriptURL": "https://raw.githubusercontent.com/luuumi-dev/lumen-tweaks/main/IslandPlus.js"
