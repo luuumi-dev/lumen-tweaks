@@ -114,6 +114,9 @@
         return a;
     }
 
+    var animJobs = [];
+    function qAnim(layer, anim, key) { if (isPtr(layer) && isPtr(anim)) animJobs.push([layer, anim, key]); }
+
     var presets = {
         classic:   { line: "#FFFFFF", flash: "#FFFFFF", glow: 1.0, shutter: "#000000" },
         terminal:  { line: "#39FF14", flash: "#39FF14", glow: 1.0, shutter: "#001100" },
@@ -158,30 +161,37 @@
     M(ov, "setBackgroundColor:", 0);
     M(ov, "setClipsToBounds:", 1);
 
+    var rgbLayers = [];
+    var flash = 0, shutter = 0, line = 0;
+
+    function buildFx() {
     // 1. вспышка (0–40 мс)
-    var flash = mkView(0, 0, W, H);
+    flash = mkView(0, 0, W, H);
     M(flash, "setBackgroundColor:", hexColor(P.flash, 0.22));
     var fl = M(flash, "layer");
+    M(fl, "setOpacity:", FB(0));
     var fa = keyAnim("opacity", [0, 1, 0, 0], [0, 0.06, 0.114, 1], dur);
-    M(fl, "addAnimation:forKey:", fa, S("crtFlash"));
+    qAnim(fl, fa, S("crtFlash"));
     M(ov, "addSubview:", flash);
 
     // 2. чёрная шторка, сжимающаяся по вертикали к центру (40–160 мс): масштаб слоя по Y
-    var shutter = mkView(0, 0, W, H);
+    shutter = mkView(0, 0, W, H);
     M(shutter, "setBackgroundColor:", hexColor(P.shutter, 1));
     var shl = M(shutter, "layer");
+    M(shl, "setOpacity:", FB(0));
     setK(shl, "anchorPoint", nv("{CGPoint=dd}", [0.5, 0.5]));
     setK(shl, "position", nv("{CGPoint=dd}", [W / 2, H / 2]));
     var sa = keyAnim("transform.scale.y", [1, 1, linePt / H, linePt / H], [0, 0.114, 0.457, 1], dur);
-    M(shl, "addAnimation:forKey:", sa, S("crtShutter"));
+    qAnim(shl, sa, S("crtShutter"));
     M(ov, "addSubview:", shutter);
 
     // 3. белая линия + свечение: появляется к 160 мс, сжимается в точку (220–290), гаснет (290–350)
-    var line = mkView(0, 0, W, linePt * 3);
+    line = mkView(0, 0, W, linePt * 3);
     var lineColor = hexColor(P.line, 1);
     M(line, "setBackgroundColor:", lineColor);
     setK(line, "center", nv("{CGPoint=dd}", [W / 2, H / 2]));
     var ll = M(line, "layer");
+    M(ll, "setOpacity:", FB(0));
     M(ll, "setCornerRadius:", DB(linePt * 1.5));
     if (glow > 0) {
         M(ll, "setShadowColor:", M(lineColor, "CGColor"));
@@ -191,11 +201,14 @@
     }
     M(ll, "setMasksToBounds:", 0);
     var la = keyAnim("transform.scale.x", [1, 1, 0.02, 0.02], [0, 0.629, 0.829, 1], dur);
-    M(ll, "addAnimation:forKey:", la, S("crtLineScale"));
+    qAnim(ll, la, S("crtLineScale"));
     var lo = keyAnim("opacity", [0, 0, 1, 1, 0], [0, 0.30, 0.457, 0.829, 1], dur);
-    M(ll, "addAnimation:forKey:", lo, S("crtLineAlpha"));
+    qAnim(ll, lo, S("crtLineAlpha"));
     M(ov, "addSubview:", line);
 
+    }
+
+    function finishFx() {
     // 4. RGB-расхождение: две копии линии, смещённые по X и тонированные
     if (cfg_rgb) {
         var offs = [-3, 3], cols = ["#FF0040", "#00C8FF"];
@@ -205,20 +218,27 @@
             M(cl, "setBackgroundColor:", clc);
             setK(cl, "center", nv("{CGPoint=dd}", [W / 2 + offs[k], H / 2]));
             var cll = M(cl, "layer");
+            M(cll, "setOpacity:", FB(0));
+            rgbLayers.push(cll);
             M(cll, "setShadowColor:", M(clc, "CGColor"));
             M(cll, "setShadowOpacity:", FB(0.8));
             M(cll, "setShadowRadius:", DB(8));
             setK(cll, "shadowOffset", nv("{CGSize=dd}", [0, 0]));
             var ca1 = keyAnim("transform.scale.x", [1, 1, 0.02, 0.02], [0, 0.629, 0.829, 1], dur);
-            M(cll, "addAnimation:forKey:", ca1, S("crtChScale"));
+            qAnim(cll, ca1, S("crtChScale"));
             var ca2 = keyAnim("opacity", [0, 0, 0.75, 0.75, 0], [0, 0.30, 0.457, 0.829, 1], dur);
-            M(cll, "addAnimation:forKey:", ca2, S("crtChAlpha"));
+            qAnim(cll, ca2, S("crtChAlpha"));
             M(ov, "addSubview:", cl);
             M(cl, "release");
         }
     }
 
-    M(rv, "addSubview:", ov);
+        M(rv, "addSubview:", ov);
+        for (var q = 0; q < animJobs.length; q++) M(animJobs[q][0], "addAnimation:forKey:", animJobs[q][1], animJobs[q][2]);
+        M(flash, "setOpacity:", FB(1));
+        M(shutter, "setOpacity:", FB(1));
+        M(line, "setOpacity:", FB(1));
+        for (var r = 0; r < rgbLayers.length; r++) M(rgbLayers[r], "setOpacity:", FB(1));
     say("overlay added tag=" + TAG + " dur=" + Math.round(dur * 1000) + " line=" + linePt + " glow=" + glow.toFixed(2) + " rgb=" + (cfg_rgb ? 1 : 0));
 
     // самоликвидация после анимации: main runloop SpringBoard, JS не участвует
@@ -230,4 +250,11 @@
     M(shutter, "release");
     M(line, "release");
     M(ov, "release");
+    }
+    setTimeout(function () {
+        try {
+            buildFx();
+            setTimeout(function () { try { finishFx(); } catch (e) { say("finish ERR " + e); } }, 0);
+        } catch (e) { say("fx ERR " + e); }
+    }, 0);
 })();
