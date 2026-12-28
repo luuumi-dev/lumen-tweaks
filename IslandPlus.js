@@ -364,20 +364,17 @@
     M(rv, "addSubview:", ov);
     say("overlay inserted tag=" + TAG);
 
-    var ovHidden = -1;
-    function syncIdle() {
+    var lastW = "";
+    function watchIdle() {
         if (!isPtr(wrapper)) return;
-        var hidden = parseInt(M(wrapper, "isHidden"));
-        var wantHidden = (hidden === 1) ? 0 : 1;
-        if (ovHidden !== wantHidden) {
-            ovHidden = wantHidden;
-            M(ov, "setHidden:", wantHidden);
-            say("idle=" + (wantHidden === 0 ? 1 : 0));
-        }
+        var rawH = M(wrapper, "isHidden");
+        var rawA = M(wrapper, "alpha");
+        var st = "h=" + String(rawH) + " a=" + String(rawA);
+        if (st !== lastW) { lastW = st; say("wrapper " + st + " ovHidden=" + parseInt(M(ov, "isHidden"))); }
     }
-    syncIdle();
+    watchIdle();
     if (isPtr(wrapper)) {
-        setInterval(function () { try { syncIdle(); } catch (e) {} }, 150);
+        setInterval(function () { try { watchIdle(); } catch (e) {} }, 250);
     }
 
     function buildRest() {
