@@ -298,7 +298,6 @@
     var fromX = 16 + pw / 2, toX = W - 16 - pw / 2;
     var ex = [28, W - 28 - 13];
     G.full = pkRectAt(0, 0, W, H);
-    G.screen = pkRectAt(152.3333, 11.3333, W, H);
     G.glow = pkRectAt(-expand, -expand, W + expand * 2, H + expand * 2);
     G.shadowOffset = pkSizeAt(0, 0);
     G.gradFrame = pkRectAt(inset, inset, W - thick, H - thick);
@@ -319,7 +318,7 @@
 
     var ov = M(M(C("UIView"), "alloc"), "init");
     if (!isPtr(ov)) { say("no overlay"); return; }
-    setK(ov, "frame", nvRect(G.screen));
+    setK(ov, "frame", nvRect(G.full));
     M(ov, "setTag:", TAG);
     M(ov, "setUserInteractionEnabled:", 0);
     var ovl = M(ov, "layer");
@@ -360,21 +359,14 @@
         }
     }
 
-    // overlay в корневое view окна SystemAperture: виден в покое поверх капсулы
-    M(rv, "addSubview:", ov);
-    say("overlay inserted tag=" + TAG);
-
-    var lastW = "";
-    function watchIdle() {
-        if (!isPtr(wrapper)) return;
-        var rawH = M(wrapper, "isHidden");
-        var rawA = M(wrapper, "alpha");
-        var st = "h=" + String(rawH) + " a=" + String(rawA);
-        if (st !== lastW) { lastW = st; say("wrapper " + st + " ovHidden=" + parseInt(M(ov, "isHidden"))); }
-    }
-    watchIdle();
-    if (isPtr(wrapper)) {
-        setInterval(function () { try { watchIdle(); } catch (e) {} }, 250);
+    // overlay в капсулу под системные слои: в покое виден, в активном состоянии перекрыт родными вью
+    var cap = M(wrapper, "superview");
+    if (isPtr(cap)) {
+        M(cap, "insertSubview:atIndex:", ov, 0);
+        say("overlay inserted tag=" + TAG + " in capsule");
+    } else {
+        M(rv, "addSubview:", ov);
+        say("overlay inserted tag=" + TAG + " in rv");
     }
 
     function buildRest() {

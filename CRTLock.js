@@ -29,7 +29,7 @@
     var cfg_line = (typeof crt_line !== "undefined") ? Number(crt_line) : 2;
     var cfg_glow = (typeof crt_glow !== "undefined") ? Number(crt_glow) : 60;
     var cfg_rgb = (typeof crt_rgb_split !== "undefined") ? !!crt_rgb_split : true;
-    var TAG = 4301;
+    var TAG = 4301, T0 = Date.now();
 
     function isPtr(v) { if (v === null || v === undefined) return false; if (typeof v === "number") return v !== 0; if (typeof v === "string") return v !== "" && v !== "0" && v !== "0x0"; return true; }
     function cls(n) { try { return r_class(String(n)); } catch (e) { return 0; } }
@@ -146,6 +146,7 @@
     }
     var rv = isPtr(ctl) ? M(M(M(ctl, "window"), "rootViewController"), "view") : 0;
     if (!isPtr(rv)) { say("aperture root view not found"); return; }
+    say("rv t=" + (Date.now() - T0));
 
     var prev = M(rv, "viewWithTag:", TAG);
     if (isPtr(prev)) M(prev, "removeFromSuperview");
@@ -179,6 +180,7 @@
     var colFlash = hexColor(P.flash, 0.22);
     var colShutter = hexColor(P.shutter, 1);
     var colLine = hexColor(P.line, 1);
+    say("prep t=" + (Date.now() - T0));
 
     var ov = M(M(C("UIView"), "alloc"), "init");
     if (!isPtr(ov)) { say("no overlay"); return; }
@@ -203,6 +205,7 @@
     var sa = keyAnim("transform.scale.y", arrF([1, 1, linePt / H, linePt / H]), arrF([0, 0.114, 0.457, 1]), dur);
     if (isPtr(sa)) M(shl, "addAnimation:forKey:", sa, L("crtShutter"));
     M(ov, "addSubview:", shutter);
+    say("shutter t=" + (Date.now() - T0));
 
     // 3. белая линия + свечение: появляется к 160 мс, сжимается в точку, гаснет
     var line = mkView(G.lineRect);
@@ -222,6 +225,7 @@
     var lo = keyAnim("opacity", valLineAlpha, ktAlpha, dur);
     if (isPtr(lo)) M(ll, "addAnimation:forKey:", lo, L("crtLineAlpha"));
     M(ov, "addSubview:", line);
+    say("line t=" + (Date.now() - T0));
 
     // 4. RGB-расхождение
     if (cfg_rgb) {
@@ -245,7 +249,9 @@
         }
     }
 
+    say("rgb t=" + (Date.now() - T0));
     M(rv, "addSubview:", ov);
+    say("added t=" + (Date.now() - T0));
     say("overlay added tag=" + TAG + " dur=" + Math.round(dur * 1000) + " line=" + linePt + " glow=" + glow.toFixed(2) + " rgb=" + (cfg_rgb ? 1 : 0));
 
     var sel = 0;
